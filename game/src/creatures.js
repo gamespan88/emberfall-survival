@@ -1,8 +1,10 @@
-// The gloam wolves and the ember moths. Wolves hunt at night and will not
-// cross firelight unless the fire has died; moths are harmless sparks that
-// drift over the meadow and make the dark feel alive.
+// The valley's creatures. Gloam wolves hunt at night and will not cross
+// firelight unless the fire has died; from the second night an alpha leads
+// them. Briar boars hold the berry thickets by day and charge trespassers.
+// Gloom wraiths drift in after dark, through walls, afraid of strong light.
+// Ember moths are harmless sparks that make the dark feel alive.
 
-import { WORLD_W, WORLD_H, WOLF_BITE } from './config.js';
+import { WORLD_W, WORLD_H, WOLF_BITE, ALPHA_BITE, ALPHA_HITS_TO_FELL, BOAR_CHARGE_DAMAGE, BOAR_GORE, BOAR_TERRITORY, WRAITH_TOUCH, WRAITH_LIGHT_FEAR } from './config.js';
 
 export function createMoths(rand, world) {
   const moths = [];
@@ -23,7 +25,7 @@ export function updateMoths(G, dt) {
   }
 }
 
-export function spawnWolf(G) {
+export function spawnWolf(G, alpha = false) {
   const side = G.rand.int(0, 3);
   const p = G.player;
   const spots = [
@@ -33,7 +35,7 @@ export function spawnWolf(G) {
     { x: p.x + G.rand.range(-260, 260), y: Math.min(WORLD_H - 30, p.y + 560) },
   ];
   const s = spots[side];
-  G.wolves.push({ x: s.x, y: s.y, hp: 3, biteT: 0, flashT: 0, fleeT: 0, felled: false, walkT: G.rand.range(0, 6), howlT: G.rand.range(2, 7) });
+  G.wolves.push({ x: s.x, y: s.y, hp: alpha ? ALPHA_HITS_TO_FELL : 3, biteT: 0, flashT: 0, fleeT: 0, felled: false, walkT: G.rand.range(0, 6), howlT: G.rand.range(2, 7), alpha });
 }
 
 export function lightRadiusAt(G, x, y) {
@@ -61,7 +63,7 @@ export function updateWolves(G, dt) {
     w.howlT -= dt;
     const d = Math.hypot(p.x - w.x, p.y - w.y);
     const lit = lightRadiusAt(G, w.x, w.y) > 0;
-    let tx = p.x; let ty = p.y; let speed = 118;
+    let tx = p.x; let ty = p.y; let speed = w.alpha ? 138 : 118;
     if (w.fleeT > 0) {
       w.fleeT -= dt;
       tx = w.x + (w.x - p.x); ty = w.y + (w.y - p.y); speed = 190;
@@ -76,14 +78,136 @@ export function updateWolves(G, dt) {
     const dl = Math.hypot(dx, dy) || 1;
     if (dl > 6) { w.x += (dx / dl) * speed * dt; w.y += (dy / dl) * speed * dt; }
     w.face = dx !== 0 ? Math.sign(dx) : w.face || 1;
-    if (!lit && d < 40 && w.biteT <= 0 && !p.dead) {
+    if (!lit && d < (w.alpha ? 48 : 40) && w.biteT <= 0 && !p.dead) {
+      const dmg = w.alpha ? ALPHA_BITE : WOLF_BITE;
       w.biteT = 1.15;
-      p.hp = Math.max(0, p.hp - WOLF_BITE);
+      p.hp = Math.max(0, p.hp - dmg);
       p.hurtT = 0.35;
-      G.floaters.push({ x: p.x, y: p.y - 62, text: `-${WOLF_BITE} HP`, color: '#ff7a6b', t: 0 });
+      G.floaters.push({ x: p.x, y: p.y - 62, text: `-${dmg} HP`, color: '#ff7a6b', t: 0 });
       G.audio?.bite();
       if (p.hp <= 0) { p.dead = true; G.over = true; }
     }
   }
   G.wolves = G.wolves.filter((w) => !w.felled || w.flashT > -2);
+}
+
+// ---- Briar boars: the daytime threat ------------------------------------
+// Each boar holds a thicket. Wander too close and it scrapes the ground in
+// warning; closer still, or linger, and it charges in a straight line.
+
+export function createBoars(G) {
+  const bushes = G.world.nodes.filter((n) => n.kind === 'bush');
+  const boars = [];
+  for (let i = 0; i < bushes.length && boars.length < 4; i += 5) {
+    const b = bushes[i];
+    boars.push({
+      x: b.x + 60, y: b.y + 34, hx: b.x + 60, hy: b.y + 34,
+      hp: 4, state: 'graze', t: G.rand.range(0, 3), chargeT: 0, warnT: 0,
+      flashT: 0, felled: false, walkT: G.rand.range(0, 6), face: -1, vx: 0, vy: 0,
+    });
+  }
+  return boars;
+}
+
+export function updateBoars(G, dt, active) {
+  const p = G.player;
+  for (const b of G.boars) {
+    if (b.felled) continue;
+    b.walkT += dt * 6;
+    b.flashT = Math.max(0, b.flashT - dt);
+    const d = Math.hypot(p.x - b.x, p.y - b.y);
+    if (!active) {
+      // Night: the boar beds down at its thicket and sleeps.
+      b.state = 'sleep';
+      const hd = Math.hypot(b.hx - b.x, b.hy - b.y);
+      if (hd > 8) { b.x += ((b.hx - b.x) / hd) * 40 * dt; b.y += ((b.hy - b.y) / hd) * 40 * dt; }
+      continue;
+    }
+    if (b.state === 'charge') {
+      b.chargeT -= dt;
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (d < 38 && b.chargeT > 0.25) {
+        b.chargeT = 0;
+        p.hp = Math.max(0, p.hp - BOAR_CHARGE_DAMAGE);
+        p.hurtT = 0.4;
+        G.floaters.push({ x: p.x, y: p.y - 62, text: `-${BOAR_CHARGE_DAMAGE} HP CHARGED!`, color: '#ff7a6b', t: 0 });
+        G.audio?.bite();
+        if (p.hp <= 0) { p.dead = true; G.over = true; }
+      }
+      if (b.chargeT <= 0) { b.state = 'graze'; b.t = 1.2; }
+      continue;
+    }
+    if (b.state === 'warn') {
+      b.warnT -= dt;
+      b.face = p.x >= b.x ? 1 : -1;
+      if (d > BOAR_TERRITORY + 30) { b.state = 'graze'; b.t = 1; }
+      else if (b.warnT <= 0) {
+        b.state = 'charge';
+        b.chargeT = 0.85;
+        const dl = d || 1;
+        b.vx = ((p.x - b.x) / dl) * 335; b.vy = ((p.y - b.y) / dl) * 335;
+      }
+      continue;
+    }
+    // Graze: shuffle around the thicket, watch the keeper.
+    b.t -= dt;
+    if (b.t <= 0) {
+      b.t = G.rand.range(1.6, 3.4);
+      b.tx = b.hx + G.rand.range(-46, 46); b.ty = b.hy + G.rand.range(-30, 30);
+    }
+    if (b.tx !== undefined) {
+      const dx = b.tx - b.x; const dy = b.ty - b.y; const dl = Math.hypot(dx, dy);
+      if (dl > 6) { b.x += (dx / dl) * 34 * dt; b.y += (dy / dl) * 34 * dt; b.face = dx !== 0 ? Math.sign(dx) : b.face; }
+    }
+    if (d < BOAR_TERRITORY && !p.dead) { b.state = 'warn'; b.warnT = 0.9; }
+    else if (d < 34 && !p.dead) {
+      p.hp = Math.max(0, p.hp - BOAR_GORE);
+      p.hurtT = 0.3;
+      if (p.hp <= 0) { p.dead = true; G.over = true; }
+    }
+  }
+  G.boars = G.boars.filter((b) => !b.felled || b.flashT > -2);
+}
+
+// ---- Gloom wraiths: the threat walls cannot stop -------------------------
+// They drift straight at the keeper, through palisades and trees, but
+// strong firelight unmakes their courage: inside it they slow, shiver
+// and are pushed back.
+
+export function spawnWraith(G) {
+  const p = G.player;
+  const a = G.rand.range(0, 6.28);
+  G.wraiths.push({
+    x: Math.max(50, Math.min(WORLD_W - 50, p.x + Math.cos(a) * 700)),
+    y: Math.max(60, Math.min(WORLD_H - 40, p.y + Math.sin(a) * 520)),
+    hp: 2, touchT: 0, flashT: 0, felled: false, ph: G.rand.range(0, 6.28),
+  });
+}
+
+export function updateWraiths(G, dt) {
+  const p = G.player;
+  for (const w of G.wraiths) {
+    if (w.felled) continue;
+    w.ph += dt * 2.2;
+    w.flashT = Math.max(0, w.flashT - dt);
+    w.touchT = Math.max(0, w.touchT - dt);
+    const dx = p.x - w.x; const dy = p.y - w.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const light = lightRadiusAt(G, w.x, w.y);
+    let speed = 56;
+    let dirx = dx / d; let diry = dy / d;
+    if (light > WRAITH_LIGHT_FEAR) { speed = -34; }        // driven back
+    else if (light > 6) { speed = 13; dirx += Math.cos(w.ph * 3) * 0.4; diry += Math.sin(w.ph * 3) * 0.4; }
+    w.x += dirx * speed * dt;
+    w.y += diry * speed * dt + Math.sin(w.ph) * 7 * dt;
+    if (d < 36 && w.touchT <= 0 && !p.dead) {
+      w.touchT = 1.3;
+      p.hp = Math.max(0, p.hp - WRAITH_TOUCH);
+      p.hurtT = 0.35;
+      G.floaters.push({ x: p.x, y: p.y - 62, text: `-${WRAITH_TOUCH} HP CHILLED`, color: '#a8c8ff', t: 0 });
+      G.audio?.bite();
+      if (p.hp <= 0) { p.dead = true; G.over = true; }
+    }
+  }
+  G.wraiths = G.wraiths.filter((w) => !w.felled);
 }

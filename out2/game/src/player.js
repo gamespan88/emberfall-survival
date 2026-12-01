@@ -54,12 +54,32 @@ export function trySwing(G) {
   p.swingCooldown = 0.38;
   p.swingT = 1;
   G.audio?.chop();
-  // A swing hits a wolf first, then the nearest gatherable node.
+  // A swing hits the nearest creature first, then the nearest node.
   for (const w of G.wolves) {
     if (!w.felled && Math.hypot(w.x - p.x, w.y - p.y) < 84) {
       w.hp -= 1; w.flashT = 0.18; w.fleeT = Math.max(w.fleeT, 0.7);
+      G.particles.burst(w.x, w.y - 22, '#ffd97a', 5);
       G.floaters.push({ x: w.x, y: w.y - 44, text: 'HIT!', color: '#ffd97a', t: 0 });
-      if (w.hp <= 0) { w.felled = true; G.kills += 1; G.floaters.push({ x: w.x, y: w.y - 64, text: 'WOLF FELLED', color: '#ff9d5c', t: 0 }); }
+      if (w.hp <= 0) { w.felled = true; G.kills += 1; G.floaters.push({ x: w.x, y: w.y - 64, text: w.alpha ? 'ALPHA FELLED!' : 'WOLF FELLED', color: '#ff9d5c', t: 0 }); }
+      return;
+    }
+  }
+  for (const b of G.boars) {
+    if (!b.felled && Math.hypot(b.x - p.x, b.y - p.y) < 86) {
+      b.hp -= 1; b.flashT = 0.18;
+      if (b.state !== 'charge') { b.state = 'warn'; b.warnT = Math.min(b.warnT || 0.9, 0.45); }
+      G.particles.burst(b.x, b.y - 20, '#ffd97a', 5);
+      G.floaters.push({ x: b.x, y: b.y - 46, text: 'HIT!', color: '#ffd97a', t: 0 });
+      if (b.hp <= 0) { b.felled = true; G.kills += 1; G.floaters.push({ x: b.x, y: b.y - 66, text: 'BOAR FELLED', color: '#ff9d5c', t: 0 }); }
+      return;
+    }
+  }
+  for (const w of G.wraiths) {
+    if (!w.felled && Math.hypot(w.x - p.x, w.y - p.y) < 88) {
+      w.hp -= 1; w.flashT = 0.2;
+      G.particles.burst(w.x, w.y - 26, '#a8c8ff', 7);
+      G.floaters.push({ x: w.x, y: w.y - 52, text: 'HIT!', color: '#cfe4ff', t: 0 });
+      if (w.hp <= 0) { w.felled = true; G.kills += 1; G.floaters.push({ x: w.x, y: w.y - 70, text: 'WRAITH BANISHED', color: '#a8c8ff', t: 0 }); }
       return;
     }
   }

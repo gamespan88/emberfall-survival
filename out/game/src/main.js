@@ -5,7 +5,7 @@ import { VIEW_W, VIEW_H, WORLD_W, WORLD_H, DAY_SECONDS, NIGHT_START, NIGHT_END }
 import { makeRandom } from './random.js';
 import { generateWorld, updateWorld } from './world.js';
 import { createPlayer, updatePlayer, trySwing, eatBerry } from './player.js';
-import { createMoths, updateMoths, spawnWolf, updateWolves } from './creatures.js';
+import { createMoths, updateMoths, spawnWolf, updateWolves, createBoars, updateBoars, spawnWraith, updateWraiths } from './creatures.js';
 import { craft, feedFire, updateStructures } from './crafting.js';
 import { createParticles, updateFloaters } from './fx.js';
 import { bakeGround, drawWorld, phaseOf } from './render.js';
@@ -27,7 +27,7 @@ function init(seed) {
   G = {
     rand, world, time: 0, cycle: 0.10, prevCycle: 0.10, day: 1,
     player: createPlayer(world.camp.x, world.camp.y),
-    moths: createMoths(rand, world), wolves: [], structures: [],
+    moths: createMoths(rand, world), wolves: [], boars: [], wraiths: [], structures: [],
     floaters: [], particles: createParticles(),
     keys: { left: false, right: false, up: false, down: false },
     camera: { x: 0, y: 0 }, lightCanvas,
@@ -37,8 +37,9 @@ function init(seed) {
     nights: 0, kills: 0, built: 0,
     craftOpen: false, placing: null, craftRows: [],
     started: false, over: false, audio: createAudio(),
-    spawnT: 6, objective: 'Chop wood, raise walls and light the campfire before dusk.',
+    spawnT: 6, wraithT: 30, wolfSpawns: 0, objective: 'Chop wood, raise walls and light the campfire before dusk.',
   };
+  G.boars = createBoars(G);
   for (let i = 0; i < 130; i++) G.weather.drops.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 620 + Math.random() * 260 });
   window.__emberfall = G;
   return G;
@@ -89,23 +90,37 @@ function update(dt) {
     }
   }
 
-  // Wolf pressure through the night.
+  // Creature pressure: wolves and wraiths own the night, boars own the day.
   const phase = phaseOf(G.cycle);
   if (phase === 'Night') {
     G.spawnT -= dt;
     const alive = G.wolves.filter((w) => !w.felled).length;
-    if (G.spawnT <= 0 && alive < 2 + G.day) { spawnWolf(G); G.spawnT = G.rand.range(6, 11); }
+    if (G.spawnT <= 0 && alive < 2 + G.day) {
+      G.wolfSpawns += 1;
+      const alphaDue = G.day >= 2 && G.wolfSpawns % 3 === 0 && !G.wolves.some((w) => w.alpha && !w.felled);
+      spawnWolf(G, alphaDue);
+      if (alphaDue) setBanner('THE ALPHA STIRS', 'A bigger shadow moves with the pack tonight.');
+      G.spawnT = G.rand.range(6, 11);
+    }
+    G.wraithT -= dt;
+    if (G.wraithT <= 0 && G.wraiths.length < 1 + Math.floor(G.day / 2)) {
+      spawnWraith(G);
+      G.wraithT = G.rand.range(24, 38);
+    }
   } else if (phase === 'Dawn' || phase === 'Day') {
     // Daylight does not vanish the pack: it runs for the treeline and is
-    // gone once it is far away.
+    // gone once it is far away. Wraiths simply unmake in the light.
     for (const w of G.wolves) if (!w.felled) w.fleeT = Math.max(w.fleeT, 0.4);
     G.wolves = G.wolves.filter((w) => w.felled || Math.hypot(w.x - G.player.x, w.y - G.player.y) < 1080);
+    G.wraiths = [];
   }
 
   updatePlayer(G, dt);
   updateWorld(G.world, dt);
   updateStructures(G, dt);
   updateWolves(G, dt);
+  updateBoars(G, dt, phase !== 'Night');
+  updateWraiths(G, dt);
   updateMoths(G, dt);
   G.particles.update(dt);
   updateFloaters(G, dt);

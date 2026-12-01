@@ -159,7 +159,10 @@ export function drawHUD(G, ctx) {
     ctx.fillText('CLEAR SKIES', VIEW_W - 160, 45);
   }
   ctx.fillStyle = EMBER; ctx.font = '700 12.5px system-ui';
-  ctx.fillText(`Nights survived ${G.nights} · Wolves ${G.kills}`, VIEW_W - 196, 66);
+  ctx.fillText(`Nights survived ${G.nights} · Felled ${G.kills}`, VIEW_W - 196, 66);
+
+  drawThreatPips(G, ctx);
+  drawDamageVignette(G, ctx);
 
   // --- bottom-left: objective ---
   panel(ctx, 16, VIEW_H - 96, 300, 80);
@@ -309,8 +312,48 @@ export function drawGameOver(G, ctx) {
   ctx.fillText('THE FIRE WENT OUT', VIEW_W / 2, 250);
   ctx.fillStyle = '#f5e6c4'; ctx.font = '600 20px system-ui';
   ctx.fillText(`You survived ${G.nights} night${G.nights === 1 ? '' : 's'} and reached day ${G.day}.`, VIEW_W / 2, 300);
-  ctx.fillText(`Gathered ${G.player.gathered} resources · built ${G.built} structures · felled ${G.kills} wolves`, VIEW_W / 2, 334);
+  ctx.fillText(`Gathered ${G.player.gathered} resources · built ${G.built} structures · felled ${G.kills} creatures`, VIEW_W / 2, 334);
   ctx.fillStyle = '#ffb35c'; ctx.font = '800 19px system-ui';
   ctx.fillText('CLICK TO TRY AGAIN', VIEW_W / 2, 420);
   ctx.textAlign = 'left';
+}
+
+// Threat pips: a red arrow on the screen edge for every hunter still
+// off-screen, so danger is announced before it arrives.
+function drawThreatPips(G, ctx) {
+  if (!G.started || G.over) return;
+  const p = G.player;
+  const threats = [];
+  for (const w of G.wolves) if (!w.felled) threats.push({ x: w.x, y: w.y, color: w.alpha ? '#ff2e1f' : '#ff5340' });
+  for (const w of (G.wraiths || [])) if (!w.felled) threats.push({ x: w.x, y: w.y, color: '#7fb2ff' });
+  for (const t of threats) {
+    const sx = t.x - G.camera.x; const sy = t.y - G.camera.y;
+    if (sx > -20 && sx < VIEW_W + 20 && sy > -20 && sy < VIEW_H + 20) continue;
+    const cx = Math.max(26, Math.min(VIEW_W - 26, sx));
+    const cy = Math.max(96, Math.min(VIEW_H - 26, sy));
+    const a = Math.atan2(sy - cy, sx - cx);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.globalAlpha = 0.65 + Math.sin(G.time * 5) * 0.25;
+    ctx.fillStyle = t.color;
+    ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-6, -7); ctx.lineTo(-6, 7); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+}
+
+// A red edge-flash the moment the keeper is hurt, and a slow pulse while
+// health is low: damage you can feel without reading the bar.
+function drawDamageVignette(G, ctx) {
+  const p = G.player;
+  const hurt = Math.max(0, p.hurtT) / 0.35;
+  const low = p.hp <= 30 && !p.dead ? 0.16 + Math.sin(G.time * 4.2) * 0.07 : 0;
+  const a = Math.max(hurt * 0.34, low);
+  if (a <= 0.01) return;
+  const g = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.36, VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.78);
+  g.addColorStop(0, 'rgba(160,20,10,0)');
+  g.addColorStop(1, `rgba(160,20,10,${a})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 }

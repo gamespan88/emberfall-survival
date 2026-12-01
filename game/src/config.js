@@ -26,6 +26,16 @@ export const WOLF_HITS_TO_FELL = 3;
 export const SWING_RANGE = 74;
 export const GATHER_RANGE = 86;
 
+export const ALPHA_BITE = 12;           // the alpha gloam wolf hits harder
+export const ALPHA_HITS_TO_FELL = 6;
+export const BOAR_HITS_TO_FELL = 4;
+export const BOAR_CHARGE_DAMAGE = 12;    // a full-speed boar charge
+export const BOAR_GORE = 5;              // a glancing boar bump
+export const BOAR_TERRITORY = 150;       // how close you may come to its thicket
+export const WRAITH_HITS_TO_FELL = 2;
+export const WRAITH_TOUCH = 7;           // the wraith's cold touch
+export const WRAITH_LIGHT_FEAR = 46;     // firelight strength that stops a wraith
+
 export const RECIPES = [
   { id: 'campfire', name: 'Campfire', cost: { wood: 5 }, blurb: 'Light, warmth, cooking. Wolves will not cross its glow.' },
   { id: 'torch', name: 'Torch', cost: { wood: 2, stone: 1 }, blurb: 'A carried flame. Its glow keeps the gloam wolves back.' },

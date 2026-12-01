@@ -33,10 +33,12 @@ export function generateWorld(rand) {
   for (const p of scatter(22, 100)) nodes.push({ kind: 'rock', ...p, hp: 3, maxHp: 3, yield: 2, item: 'stone', sway: 0, scale: rand.range(0.8, 1.3) });
   for (const p of scatter(17, 105)) nodes.push({ kind: 'bush', ...p, hp: 1, maxHp: 1, yield: 2, item: 'berries', sway: rand.range(0, 6.28), scale: rand.range(0.9, 1.2), regrow: 0 });
 
-  for (let i = 0; i < 420; i++) decor.push({ kind: 'grass', x: rand.range(20, WORLD_W - 20), y: rand.range(30, WORLD_H - 20), s: rand.range(0.6, 1.4), sway: rand.range(0, 6.28) });
-  for (let i = 0; i < 90; i++) decor.push({ kind: 'flower', x: rand.range(20, WORLD_W - 20), y: rand.range(30, WORLD_H - 20), s: rand.range(0.7, 1.2), hue: rand.pick(['#ffb3c8', '#ffd97a', '#c9a7ff', '#ffffff']), sway: rand.range(0, 6.28) });
+  for (let i = 0; i < 560; i++) decor.push({ kind: 'grass', x: rand.range(20, WORLD_W - 20), y: rand.range(30, WORLD_H - 20), s: rand.range(0.6, 1.4), sway: rand.range(0, 6.28) });
+  for (let i = 0; i < 130; i++) decor.push({ kind: 'flower', x: rand.range(20, WORLD_W - 20), y: rand.range(30, WORLD_H - 20), s: rand.range(0.7, 1.2), hue: rand.pick(['#ffb3c8', '#ffd97a', '#c9a7ff', '#ffffff']), sway: rand.range(0, 6.28) });
   for (let i = 0; i < 46; i++) decor.push({ kind: 'pebble', x: rand.range(20, WORLD_W - 20), y: rand.range(30, WORLD_H - 20), s: rand.range(0.5, 1.3), sway: 0 });
   for (let i = 0; i < 26; i++) decor.push({ kind: 'mushroom', x: rand.range(30, WORLD_W - 30), y: rand.range(40, WORLD_H - 30), s: rand.range(0.7, 1.2), sway: 0 });
+  for (let i = 0; i < 64; i++) decor.push({ kind: 'fern', x: rand.range(24, WORLD_W - 24), y: rand.range(34, WORLD_H - 20), s: rand.range(0.8, 1.4), sway: rand.range(0, 6.28) });
+  for (let i = 0; i < 14; i++) decor.push({ kind: 'stump', x: rand.range(40, WORLD_W - 40), y: rand.range(50, WORLD_H - 30), s: rand.range(0.8, 1.3), sway: 0 });
 
   // Ground patches are pre-baked once: large soft ellipses of meadow tone.
   const patches = [];

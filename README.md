@@ -35,18 +35,27 @@ node serve.ts        # then visit http://localhost:8080
 - Gathering leads to crafting that answers a danger: wood becomes the fire
   and the walls, stone makes the torch, berries roast at the fire for a
   bigger meal.
-- Gloam wolves spawn at night, circle the edge of the light, and rush in
-  when the fire dies. Three solid hits fell one.
+- Four threats, each with its own hour and its own answer:
+  - **Briar boars** hold the berry thickets by day. Stray into one's
+    territory and it scrapes the ground in warning — then charges.
+  - **Gloam wolves** spawn at night, circle the edge of the light, and rush
+    in when the fire dies. Three solid hits fell one.
+  - **The alpha wolf** leads the pack from the second night: bigger,
+    faster, ember-maned, twice as hard to fell.
+  - **Gloom wraiths** drift in after dark and pass straight through walls;
+    only strong firelight drives them back.
+- Red threat arrows at the screen edge point to hunters still off-screen,
+  and a red vignette pulses when you are hurt or close to death.
 - Everything is drawn in code on a canvas — the valley, the keeper, the
-  wolves, the light — in one consistent ember-and-bark art style, with tiny
-  synthesized sounds and no assets, no libraries and no network requests.
+  creatures, the light — in one consistent ember-and-bark art style, with
+  tiny synthesized sounds and no assets, no libraries and no network requests.
 
 ## Layout
 
 - `main.ts` — the hand-in program: copies `game/` and `screenshots/` to the
   output directory and writes `dossier.json` with the vendored library.
 - `game/` — the playable game as static files.
-  - `src/main.js` conducts: the clock, weather, wolf pressure, input.
+  - `src/main.js` conducts: the clock, weather, creature pressure, input.
   - `src/world.js` grows the seeded valley and its gatherable nodes.
   - `src/player.js` the keeper; `src/creatures.js` the wolves and moths.
   - `src/crafting.js` recipes and structures; `src/render.js` the painter.

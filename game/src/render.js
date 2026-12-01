@@ -29,6 +29,28 @@ export function bakeGround(world) {
   pg.addColorStop(0, '#5fb6c9'); pg.addColorStop(0.6, '#3d8fa8'); pg.addColorStop(1, '#2c6e8c');
   x.fillStyle = pg;
   x.beginPath(); x.ellipse(pond.x, pond.y, pond.rx, pond.ry, 0, 0, 6.29); x.fill();
+  // Lily pads and reeds dress the pond's edge.
+  let lcg = 1234567;
+  const rnd = () => { lcg = (lcg * 1103515245 + 12345) & 0x7fffffff; return lcg / 0x7fffffff; };
+  x.fillStyle = '#3f8f5f';
+  for (let i = 0; i < 9; i++) {
+    const a = rnd() * 6.29; const rr = 0.45 + rnd() * 0.4;
+    const lx = pond.x + Math.cos(a) * pond.rx * rr; const ly = pond.y + Math.sin(a) * pond.ry * rr;
+    x.beginPath(); x.ellipse(lx, ly, 13 + rnd() * 8, 8 + rnd() * 5, a, 0, 6.29); x.fill();
+  }
+  x.strokeStyle = '#4c7a38'; x.lineWidth = 3;
+  for (let i = 0; i < 26; i++) {
+    const a = rnd() * 6.29;
+    const lx = pond.x + Math.cos(a) * (pond.rx + 10); const ly = pond.y + Math.sin(a) * (pond.ry + 8);
+    x.beginPath(); x.moveTo(lx, ly); x.quadraticCurveTo(lx + 3, ly - 14, lx + (rnd() * 8 - 4), ly - 22 - rnd() * 8); x.stroke();
+  }
+  // Ground speckle: thousands of tiny light and dark flecks so the meadow
+  // reads as texture, not flat paint.
+  for (let i = 0; i < 2600; i++) {
+    const sx = rnd() * WORLD_W; const sy = rnd() * WORLD_H;
+    x.fillStyle = rnd() > 0.5 ? 'rgba(255,255,220,0.05)' : 'rgba(10,40,10,0.06)';
+    x.fillRect(sx, sy, 2 + rnd() * 3, 1.6 + rnd() * 2);
+  }
   return c;
 }
 
@@ -52,6 +74,7 @@ export function drawWorld(G, ctx) {
   ctx.save();
   ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   ctx.drawImage(G.groundCanvas, 0, 0);
+  drawCloudShadows(G, ctx);
   drawPondShimmer(G, ctx);
   // Everything with a ground position sorts by y so things overlap naturally.
   const drawables = [];
@@ -59,6 +82,7 @@ export function drawWorld(G, ctx) {
   for (const n of G.world.nodes) if (n.hp > 0) drawables.push({ y: n.y, f: () => drawNode(G, ctx, n) });
   for (const s of G.structures) drawables.push({ y: s.y + 6, f: () => drawStructure(G, ctx, s) });
   for (const w of G.wolves) if (!w.felled) drawables.push({ y: w.y, f: () => drawWolf(G, ctx, w) });
+  for (const b of (G.boars || [])) if (!b.felled) drawables.push({ y: b.y, f: () => drawBoar(G, ctx, b) });
   drawables.push({ y: G.player.y, f: () => drawKeeper(G, ctx) });
   drawables.sort((a, b) => a.y - b.y);
   for (const d of drawables) d.f();
@@ -69,9 +93,46 @@ export function drawWorld(G, ctx) {
     ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, 6.29); ctx.fill();
   }
   ctx.globalAlpha = 1;
+  drawFireSmoke(G, ctx);
   ctx.restore();
   drawLighting(G, ctx);
+  // Wraiths glow through the dark: drawn over the lighting, in world space.
+  ctx.save();
+  ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+  for (const w of (G.wraiths || [])) if (!w.felled) drawWraith(G, ctx, w);
+  ctx.restore();
   if (G.weather.raining) drawRain(G, ctx);
+}
+
+function drawCloudShadows(G, ctx) {
+  // Slow cloud shadows drift over the meadow by day — the world breathes.
+  const dark = darknessOf(G.cycle);
+  if (dark > 0.25) return;
+  ctx.save();
+  ctx.globalAlpha = 0.10 * (1 - dark * 3);
+  ctx.fillStyle = '#1d3316';
+  for (let i = 0; i < 4; i++) {
+    const cx = ((G.time * (7 + i * 2.3) + i * 890) % (WORLD_W + 700)) - 350;
+    const cy = 260 + i * 430 + Math.sin(G.time * 0.11 + i * 2.1) * 60;
+    ctx.beginPath(); ctx.ellipse(cx, cy, 300 + i * 60, 120 + i * 22, 0.15, 0, 6.29); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawFireSmoke(G, ctx) {
+  // Lit campfires breathe: embers rise and a thin smoke column curls up.
+  for (const s of G.structures) {
+    if (s.kind !== 'campfire' || s.fuel <= 0) continue;
+    for (let i = 0; i < 3; i++) {
+      const ph = (G.time * 0.45 + i / 3 + (s.x % 97) / 97) % 1;
+      const sx = s.x + Math.sin(ph * 5 + s.y) * 9 * ph;
+      const sy = s.y - 26 - ph * 64;
+      ctx.globalAlpha = 0.16 * (1 - ph);
+      ctx.fillStyle = '#cfd4d8';
+      ctx.beginPath(); ctx.arc(sx, sy, 5 + ph * 11, 0, 6.29); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
 }
 
 function drawPondShimmer(G, ctx) {
@@ -125,6 +186,20 @@ function drawDecor(G, ctx, d) {
     ctx.fillStyle = '#ffe9d9';
     ctx.beginPath(); ctx.arc(d.x - 2.4 * d.s, d.y - 8.4 * d.s, 1.1 * d.s, 0, 6.29); ctx.fill();
     ctx.beginPath(); ctx.arc(d.x + 2.6 * d.s, d.y - 9.4 * d.s, 0.9 * d.s, 0, 6.29); ctx.fill();
+  } else if (d.kind === 'fern') {
+    ctx.strokeStyle = '#3e7031'; ctx.lineWidth = 2.2;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath(); ctx.moveTo(d.x, d.y);
+      ctx.quadraticCurveTo(d.x + i * 5 + sway * 0.6, d.y - 10 * d.s, d.x + i * 8 + sway, d.y - 15 * d.s + Math.abs(i) * 2.4); ctx.stroke();
+    }
+  } else if (d.kind === 'stump') {
+    ctx.fillStyle = '#7a5a36';
+    ctx.beginPath(); ctx.ellipse(d.x, d.y, 11 * d.s, 6 * d.s, 0, 0, 6.29); ctx.fill();
+    ctx.fillRect(d.x - 11 * d.s, d.y - 8 * d.s, 22 * d.s, 8 * d.s);
+    ctx.fillStyle = '#c9a35f';
+    ctx.beginPath(); ctx.ellipse(d.x, d.y - 8 * d.s, 10 * d.s, 4.6 * d.s, 0, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#a87f45'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(d.x, d.y - 8 * d.s, 5.6 * d.s, 2.4 * d.s, 0, 0, 6.29); ctx.stroke();
   }
 }
 
@@ -272,16 +347,29 @@ function drawWolf(G, ctx, w) {
   ctx.save();
   ctx.translate(w.x, w.y);
   ctx.scale(w.face || 1, 1);
+  if (w.alpha) ctx.scale(1.38, 1.38);
   shadow(ctx, 0, 3, 26, 7);
   const bob = Math.sin(w.walkT) * 2;
-  ctx.fillStyle = w.flashT > 0 ? '#5a4a6b' : '#2c2f45';
+  ctx.fillStyle = w.flashT > 0 ? '#5a4a6b' : (w.alpha ? '#1f2133' : '#2c2f45');
   // Legs
   ctx.fillRect(-16, -12 + (bob > 0 ? 2 : 0), 6, 13);
   ctx.fillRect(10, -12 + (bob > 0 ? 0 : 2), 6, 13);
   // Body
   ctx.beginPath(); ctx.ellipse(0, -20 + bob * 0.4, 26, 12, 0, 0, 6.29); ctx.fill();
+  if (w.alpha) {
+    // The alpha's ember mane: a ridge of burning fur along its back.
+    ctx.fillStyle = '#e2542e';
+    ctx.beginPath();
+    ctx.moveTo(-20, -30 + bob * 0.4);
+    for (let i = 0; i < 6; i++) ctx.lineTo(-16 + i * 7, -38 - (i % 2) * 4 + bob * 0.4);
+    ctx.lineTo(20, -28 + bob * 0.4);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffb03a';
+    ctx.beginPath(); ctx.ellipse(-2, -31 + bob * 0.4, 15, 3.4, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#1f2133';
+  }
   // Tail
-  ctx.strokeStyle = '#2c2f45'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.strokeStyle = w.alpha ? '#1f2133' : '#2c2f45'; ctx.lineWidth = 6; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-24, -24 + bob * 0.4); ctx.quadraticCurveTo(-36, -18, -34, -8 + Math.sin(w.walkT * 0.7) * 3); ctx.stroke();
   // Head
   ctx.beginPath(); ctx.ellipse(24, -26 + bob * 0.4, 12, 9, 0, 0, 6.29); ctx.fill();
@@ -290,13 +378,96 @@ function drawWolf(G, ctx, w) {
   ctx.beginPath(); ctx.moveTo(16, -32 + bob * 0.4); ctx.lineTo(19, -40 + bob * 0.4); ctx.lineTo(23, -33 + bob * 0.4); ctx.closePath(); ctx.fill();
   // Ember eye
   ctx.fillStyle = '#ff5340';
-  ctx.beginPath(); ctx.arc(27, -27 + bob * 0.4, 2.4, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(27, -27 + bob * 0.4, w.alpha ? 3.2 : 2.4, 0, 6.29); ctx.fill();
   ctx.restore();
   if (w.howlT < 0.4 && w.howlT > 0) {
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
     ctx.font = '700 13px system-ui';
-    ctx.fillText('!', w.x - 2, w.y - 52);
+    ctx.fillText('!', w.x - 2, w.y - (w.alpha ? 66 : 52));
   }
+}
+
+function drawBoar(G, ctx, b) {
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.scale(b.face || 1, 1);
+  shadow(ctx, 0, 3, 30, 8);
+  const charging = b.state === 'charge';
+  const bob = Math.sin(b.walkT * (charging ? 2.4 : 1)) * (charging ? 1.4 : 2);
+  const body = b.flashT > 0 ? '#8a6a4a' : '#5d4630';
+  // Legs
+  ctx.fillStyle = '#4a3823';
+  ctx.fillRect(-18, -13 + (bob > 0 ? 2 : 0), 7, 14);
+  ctx.fillRect(12, -13 + (bob > 0 ? 0 : 2), 7, 14);
+  // Barrel body
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.ellipse(0, -22 + bob * 0.4, 30, 15, 0, 0, 6.29); ctx.fill();
+  // Bristle mane along the back
+  ctx.strokeStyle = '#3c2d1b'; ctx.lineWidth = 3;
+  for (let i = 0; i < 6; i++) {
+    const bx = -20 + i * 7;
+    ctx.beginPath(); ctx.moveTo(bx, -34 + bob * 0.4); ctx.lineTo(bx + 2, -42 - (i % 2) * 3 + bob * 0.4); ctx.stroke();
+  }
+  // Head with snout and tusks
+  ctx.fillStyle = body;
+  ctx.beginPath(); ctx.ellipse(27, -24 + bob * 0.4, 13, 10, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#7d6244';
+  ctx.beginPath(); ctx.ellipse(39, -21 + bob * 0.4, 6, 5, 0, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = '#f2ead8'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(33, -17 + bob * 0.4); ctx.quadraticCurveTo(39, -13 + bob * 0.4, 41, -18 + bob * 0.4); ctx.stroke();
+  // Ear and angry eye
+  ctx.fillStyle = '#4a3823';
+  ctx.beginPath(); ctx.moveTo(18, -31 + bob * 0.4); ctx.lineTo(21, -39 + bob * 0.4); ctx.lineTo(25, -32 + bob * 0.4); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = b.state === 'warn' || charging ? '#ffcf3f' : '#201812';
+  ctx.beginPath(); ctx.arc(29, -26 + bob * 0.4, 2.4, 0, 6.29); ctx.fill();
+  ctx.restore();
+  if (b.state === 'warn') {
+    // Ground-scrape warning: dust at the front hoof and a bold mark.
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.font = '700 15px system-ui';
+    ctx.fillText('!', b.x - 2, b.y - 58);
+    ctx.fillStyle = 'rgba(190,160,110,0.5)';
+    ctx.beginPath(); ctx.ellipse(b.x + (b.face || 1) * 26, b.y + 2, 10, 3.4, 0, 0, 6.29); ctx.fill();
+  }
+  if (b.state === 'sleep') {
+    ctx.fillStyle = 'rgba(230,240,255,0.8)';
+    ctx.font = '700 12px system-ui';
+    ctx.fillText('Z', b.x + 16, b.y - 48 + Math.sin(G.time * 1.4) * 3);
+  }
+}
+
+function drawWraith(G, ctx, w) {
+  const bobY = Math.sin(w.ph) * 5;
+  ctx.save();
+  ctx.translate(w.x, w.y + bobY);
+  // Cold glow halo
+  const halo = ctx.createRadialGradient(0, -26, 4, 0, -26, 44);
+  halo.addColorStop(0, 'rgba(140,180,255,0.30)');
+  halo.addColorStop(1, 'rgba(140,180,255,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(0, -26, 44, 0, 6.29); ctx.fill();
+  // Tattered cloak body, translucent indigo
+  ctx.fillStyle = w.flashT > 0 ? 'rgba(220,232,255,0.85)' : 'rgba(96,116,190,0.78)';
+  ctx.beginPath();
+  ctx.moveTo(0, -52);
+  ctx.quadraticCurveTo(15, -46, 14, -22);
+  ctx.quadraticCurveTo(10, -8, 6, -14 + Math.sin(w.ph * 2.6) * 3);
+  ctx.quadraticCurveTo(2, -6, 0, -13 + Math.cos(w.ph * 2.2) * 3);
+  ctx.quadraticCurveTo(-3, -6, -6, -14 + Math.sin(w.ph * 2.6 + 2) * 3);
+  ctx.quadraticCurveTo(-11, -9, -14, -22);
+  ctx.quadraticCurveTo(-15, -46, 0, -52);
+  ctx.fill();
+  // Hood shadow and two pale eyes
+  ctx.fillStyle = 'rgba(16,20,44,0.9)';
+  ctx.beginPath(); ctx.ellipse(0, -42, 8.4, 7, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#cfe6ff';
+  ctx.beginPath(); ctx.arc(-3.4, -42, 1.9, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(3.4, -42, 1.9, 0, 6.29); ctx.fill();
+  // Wispy trailing hands
+  ctx.strokeStyle = 'rgba(150,180,240,0.65)'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-12, -28); ctx.quadraticCurveTo(-20, -22 + Math.sin(w.ph * 3) * 3, -24, -14); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(12, -28); ctx.quadraticCurveTo(20, -22 + Math.cos(w.ph * 3) * 3, 24, -14); ctx.stroke();
+  ctx.restore();
 }
 
 function drawKeeper(G, ctx) {
