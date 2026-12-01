@@ -21,9 +21,10 @@ node serve.ts        # then visit http://localhost:8080
 | Key | Action |
 | --- | --- |
 | WASD / arrows | Move |
-| E or click | Gather, chop, mine, swing at wolves |
-| C | Build & craft panel (campfire, torch, wall, lean-to, roast berries) |
+| E or click | Gather, chop, mine, swing at creatures |
+| C | Build & craft panel (9 recipes: fire, torch, walls, shelter, traps, lanterns, roasts, the Ember Blade) |
 | F | Eat berries |
+| R | Eat meat (raw — better roasted at a fire) |
 | T | Throw a log on the nearest campfire |
 
 ## The game
@@ -34,7 +35,14 @@ node serve.ts        # then visit http://localhost:8080
   a lean-to halves the drain while you rest beside it.
 - Gathering leads to crafting that answers a danger: wood becomes the fire
   and the walls, stone makes the torch, berries roast at the fire for a
-  bigger meal.
+  bigger meal. Boars and wolves drop **meat** — eat it raw on the move or
+  roast it at a lit fire for a real meal (+45 food, +10 HP).
+- **Spike traps** wound and slow whatever steps in them; **lantern posts**
+  push a ring of standing light into the dark that even wraiths fear.
+- Felled alphas and wraiths drop **ember shards**: forge three into the
+  **Ember Blade** and every swing hits twice as hard — the camp visibly
+  grows from a fire and two walls into a lit, trapped, defended holdfast.
+- Later nights bring the aurora with them; dawn brings valley mist.
 - Four threats, each with its own hour and its own answer:
   - **Briar boars** hold the berry thickets by day. Stray into one's
     territory and it scrapes the ground in warning — then charges.

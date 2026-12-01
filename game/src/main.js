@@ -4,7 +4,7 @@
 import { VIEW_W, VIEW_H, WORLD_W, WORLD_H, DAY_SECONDS, NIGHT_START, NIGHT_END } from './config.js';
 import { makeRandom } from './random.js';
 import { generateWorld, updateWorld } from './world.js';
-import { createPlayer, updatePlayer, trySwing, eatBerry } from './player.js';
+import { createPlayer, updatePlayer, trySwing, eatBerry, eatMeat } from './player.js';
 import { createMoths, updateMoths, spawnWolf, updateWolves, createBoars, updateBoars, spawnWraith, updateWraiths } from './creatures.js';
 import { craft, feedFire, updateStructures } from './crafting.js';
 import { createParticles, updateFloaters } from './fx.js';
@@ -22,6 +22,8 @@ let G = null;
 function init(seed) {
   const rand = makeRandom(seed);
   const world = generateWorld(rand);
+  // Local playtesting hook: only with ?debug in the URL.
+  setTimeout(() => { if (new URLSearchParams(location.search).has('debug')) window.__emberfall = G; }, 0);
   const lightCanvas = document.createElement('canvas');
   lightCanvas.width = VIEW_W; lightCanvas.height = VIEW_H;
   G = {
@@ -37,7 +39,7 @@ function init(seed) {
     nights: 0, kills: 0, built: 0,
     craftOpen: false, placing: null, craftRows: [],
     started: false, over: false, audio: createAudio(),
-    spawnT: 6, wraithT: 30, wolfSpawns: 0, objective: 'Chop wood, raise walls and light the campfire before dusk.',
+    spawnT: 6, wraithT: 30, wolfSpawns: 0, shakeT: 0, objective: 'Chop wood, raise walls and light the campfire before dusk.',
   };
   G.boars = createBoars(G);
   for (let i = 0; i < 130; i++) G.weather.drops.push({ x: Math.random() * VIEW_W, y: Math.random() * VIEW_H, s: 620 + Math.random() * 260 });
@@ -115,6 +117,10 @@ function update(dt) {
     G.wraiths = [];
   }
 
+  // Screen shake decays; damage in creatures.js sets it off.
+  if (G.player.hurtT > 0.3) G.shakeT = Math.max(G.shakeT, 0.32);
+  G.shakeT = Math.max(0, G.shakeT - dt);
+
   updatePlayer(G, dt);
   updateWorld(G.world, dt);
   updateStructures(G, dt);
@@ -162,12 +168,13 @@ window.addEventListener('keydown', (e) => {
   if (dir) { G.keys[dir] = true; e.preventDefault(); return; }
   if (e.code === 'KeyE' || e.code === 'Space') { trySwing(G); e.preventDefault(); }
   else if (e.code === 'KeyF') eatBerry(G);
+  else if (e.code === 'KeyR') eatMeat(G);
   else if (e.code === 'KeyT') { if (!feedFire(G)) showToast(); }
   else if (e.code === 'KeyC') { G.craftOpen = !G.craftOpen; G.placing = null; }
   else if (e.code === 'Escape') { G.craftOpen = false; G.placing = null; }
   else if (e.code.startsWith('Digit')) {
     const i = Number(e.code.slice(5)) - 1;
-    const ids = ['campfire', 'torch', 'wall', 'leanto', 'roast'];
+    const ids = ['campfire', 'torch', 'wall', 'leanto', 'trap', 'lantern', 'roast', 'roastmeat', 'blade'];
     if (G.craftOpen && ids[i]) chooseRecipe(ids[i]);
   }
 });
@@ -183,7 +190,7 @@ let lastToast = '';
 setInterval(() => { if (G && G.toast !== lastToast) { lastToast = G.toast; G.toastT = 2.4; } }, 200);
 
 function chooseRecipe(id) {
-  if (id === 'roast' || id === 'torch') {
+  if (id === 'roast' || id === 'torch' || id === 'roastmeat' || id === 'blade') {
     if (craft(G, id, 0, 0)) { /* instant recipes apply at once */ }
     else showToast();
     return;

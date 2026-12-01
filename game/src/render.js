@@ -71,10 +71,13 @@ export function darknessOf(cycle) {
 
 export function drawWorld(G, ctx) {
   const cam = G.camera;
+  const shx = G.shakeT > 0 ? Math.sin(G.time * 74) * 5 * G.shakeT : 0;
+  const shy = G.shakeT > 0 ? Math.cos(G.time * 63) * 4 * G.shakeT : 0;
   ctx.save();
-  ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+  ctx.translate(-Math.round(cam.x + shx), -Math.round(cam.y + shy));
   ctx.drawImage(G.groundCanvas, 0, 0);
   drawCloudShadows(G, ctx);
+  drawDawnMist(G, ctx);
   drawPondShimmer(G, ctx);
   // Everything with a ground position sorts by y so things overlap naturally.
   const drawables = [];
@@ -115,6 +118,20 @@ function drawCloudShadows(G, ctx) {
     const cx = ((G.time * (7 + i * 2.3) + i * 890) % (WORLD_W + 700)) - 350;
     const cy = 260 + i * 430 + Math.sin(G.time * 0.11 + i * 2.1) * 60;
     ctx.beginPath(); ctx.ellipse(cx, cy, 300 + i * 60, 120 + i * 22, 0.15, 0, 6.29); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawDawnMist(G, ctx) {
+  // Morning mist: pale bands drifting low over the meadow at dawn.
+  if (phaseOf(G.cycle) !== 'Dawn') return;
+  ctx.save();
+  ctx.globalAlpha = 0.13;
+  ctx.fillStyle = '#eef4ff';
+  for (let i = 0; i < 5; i++) {
+    const mx = ((G.time * (11 + i * 3) + i * 620) % (WORLD_W + 500)) - 250;
+    const my = 200 + i * 330 + Math.sin(G.time * 0.2 + i * 1.7) * 26;
+    ctx.beginPath(); ctx.ellipse(mx, my, 330, 34 + i * 6, 0, 0, 6.29); ctx.fill();
   }
   ctx.restore();
 }
@@ -307,11 +324,51 @@ function drawStructure(G, ctx, s) {
       ctx.strokeStyle = 'rgba(220,220,220,0.5)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(0, -8); ctx.quadraticCurveTo(6, -22, 2, -34); ctx.stroke();
     }
+    if (s.fuel > 0) {
+      // A cook pot hangs over the fire on a tripod of sticks.
+      ctx.strokeStyle = '#4a3823'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(0, -34); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(0, -34); ctx.stroke();
+      ctx.fillStyle = '#2e2a26';
+      ctx.beginPath(); ctx.ellipse(0, -26, 10, 7, 0, 0, 6.29); ctx.fill();
+      ctx.fillStyle = '#57493a';
+      ctx.fillRect(-10, -30, 20, 4);
+      ctx.fillStyle = 'rgba(255,220,160,0.75)';
+      ctx.beginPath(); ctx.ellipse(0, -29, 6.4, 2.2, 0, 0, 6.29); ctx.fill();
+    }
     // Fuel gauge under the fire.
     ctx.fillStyle = 'rgba(24,18,10,0.72)';
     ctx.fillRect(-18, 12, 36, 6);
     ctx.fillStyle = s.fuel < 25 ? '#ff7a6b' : '#ffb35c';
     ctx.fillRect(-17, 13, 34 * (s.fuel / 100), 4);
+  } else if (s.kind === 'trap') {
+    // A snare ring of pale rope on leaf litter, tilted stakes inside;
+    // a sprung trap shows bloodied, snapped stakes.
+    ctx.fillStyle = '#55703c';
+    ctx.beginPath(); ctx.ellipse(0, 0, 26, 11, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#476331';
+    ctx.beginPath(); ctx.ellipse(-6, -2, 13, 6, 0.4, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#d9c08a'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.ellipse(0, 0, 21, 8.4, 0, 0, 6.29); ctx.stroke();
+    const sprung = (s.cd || 0) > 0.7;
+    ctx.strokeStyle = sprung ? '#a33f2a' : '#e0cba0'; ctx.lineWidth = 3.6; ctx.lineCap = 'round';
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 8, 3); ctx.lineTo(i * 8 + (sprung ? 5 : 1), sprung ? -7 : -17); ctx.stroke();
+    }
+  } else if (s.kind === 'lantern') {
+    shadow(ctx, 0, 3, 12, 5);
+    ctx.fillStyle = '#5f4426';
+    ctx.fillRect(-3, -46, 6, 46);
+    ctx.fillStyle = '#4a3520';
+    ctx.fillRect(-9, -50, 18, 5);
+    // The lantern cage and its steady ember.
+    ctx.strokeStyle = '#8a6a3b'; ctx.lineWidth = 2.4;
+    ctx.strokeRect(-8, -44, 16, 19);
+    const fl = 1 + Math.sin(G.time * 9 + s.x) * 0.12;
+    ctx.fillStyle = '#ffb35c';
+    ctx.beginPath(); ctx.arc(0, -34, 5.6 * fl, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#ffe9a8';
+    ctx.beginPath(); ctx.arc(0, -34, 2.6 * fl, 0, 6.29); ctx.fill();
   } else if (s.kind === 'wall') {
     shadow(ctx, 0, 3, 30, 8);
     ctx.fillStyle = '#7d5a33';
@@ -523,8 +580,13 @@ function drawKeeper(G, ctx) {
     ctx.beginPath(); ctx.arc(hx + 6, hy - 23 - swing * 16, 3, 0, 6.29); ctx.fill();
   }
   if (swing > 0) {
-    ctx.strokeStyle = 'rgba(255,240,200,0.65)'; ctx.lineWidth = 5;
+    ctx.strokeStyle = p.hasBlade ? 'rgba(255,150,50,0.85)' : 'rgba(255,240,200,0.65)';
+    ctx.lineWidth = p.hasBlade ? 7 : 5;
     ctx.beginPath(); ctx.arc(6, -24, 34, -0.9 + swing * 0.4, -0.1 + swing * 0.9); ctx.stroke();
+    if (p.hasBlade) {
+      ctx.strokeStyle = 'rgba(255,220,150,0.5)'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(6, -24, 41, -0.8 + swing * 0.4, 0 + swing * 0.9); ctx.stroke();
+    }
   }
   ctx.restore();
   if (p.hurtT > 0) {
@@ -558,6 +620,7 @@ function drawLighting(G, ctx) {
     lx.beginPath(); lx.arc(sx, sy, r, 0, 6.29); lx.fill();
   };
   for (const s of G.structures) if (s.kind === 'campfire' && s.fuel > 0) hole(s.x, s.y - 8, 175, 0.95);
+  for (const s of G.structures) if (s.kind === 'lantern') hole(s.x, s.y - 30, 148, 0.92);
   hole(G.player.x, G.player.y - 20, G.player.hasTorch ? 128 : 62, 0.8);
   lx.globalCompositeOperation = 'source-over';
   ctx.drawImage(lc, 0, 0);
@@ -573,7 +636,33 @@ function drawLighting(G, ctx) {
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(sx, sy, 150, 0, 6.29); ctx.fill();
   }
+  for (const s of G.structures) {
+    if (s.kind !== 'lantern') continue;
+    const sx = s.x - cam.x; const sy = s.y - cam.y - 30;
+    const g = ctx.createRadialGradient(sx, sy, 6, sx, sy, 118);
+    g.addColorStop(0, 'rgba(255,170,70,0.17)');
+    g.addColorStop(1, 'rgba(255,170,70,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(sx, sy, 118, 0, 6.29); ctx.fill();
+  }
   ctx.restore();
+  // Aurora over the valley on later nights: ribbons of green and violet
+  // breathing across the dark — the gloam's own weather.
+  if (phaseOf(G.cycle) === 'Night' && G.day >= 2) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = i === 1 ? 'rgba(150,110,255,0.10)' : 'rgba(90,255,190,0.09)';
+      ctx.lineWidth = 26 - i * 6;
+      ctx.beginPath();
+      for (let x = -40; x <= VIEW_W + 40; x += 40) {
+        const y = 60 + i * 44 + Math.sin(x * 0.006 + G.time * (0.24 + i * 0.07) + i * 2.2) * 26;
+        if (x === -40) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   // The moon, only once night has truly fallen, below the weather card.
   if (G.cycle >= 0.58) {
     ctx.fillStyle = '#e8ecf7';

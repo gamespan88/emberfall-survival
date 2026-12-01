@@ -36,10 +36,20 @@ export const WRAITH_HITS_TO_FELL = 2;
 export const WRAITH_TOUCH = 7;           // the wraith's cold touch
 export const WRAITH_LIGHT_FEAR = 46;     // firelight strength that stops a wraith
 
+export const MEAT_HUNGER_RAW = 12;       // raw meat, eaten on the move
+export const ROAST_MEAT_HUNGER = 45;     // a proper cooked meal
+export const ROAST_MEAT_HEAL = 10;
+export const TRAP_DAMAGE = 2;            // a spike trap's bite
+export const BLADE_COST = 3;             // ember shards for the Ember Blade
+
 export const RECIPES = [
   { id: 'campfire', name: 'Campfire', cost: { wood: 5 }, blurb: 'Light, warmth, cooking. Wolves will not cross its glow.' },
   { id: 'torch', name: 'Torch', cost: { wood: 2, stone: 1 }, blurb: 'A carried flame. Its glow keeps the gloam wolves back.' },
   { id: 'wall', name: 'Palisade Wall', cost: { wood: 3 }, blurb: 'A stout wall of stakes. Wolves cannot pass it.' },
   { id: 'leanto', name: 'Lean-to Shelter', cost: { wood: 6, stone: 2 }, blurb: 'Rest beside it: hunger drains half as fast, rain stays off.' },
+  { id: 'trap', name: 'Spike Trap', cost: { wood: 2, stone: 1 }, blurb: 'Hidden stakes. Wounds and slows whatever steps in.' },
+  { id: 'lantern', name: 'Lantern Post', cost: { wood: 3, stone: 1 }, blurb: 'A standing light. Pushes back the dark and the wraiths.' },
   { id: 'roast', name: 'Roast Berries', cost: { berries: 2 }, blurb: 'Needs a lit campfire near. Restores much more than raw fruit.' },
+  { id: 'roastmeat', name: 'Roast Meat', cost: { meat: 1 }, blurb: 'Needs a lit campfire near. A real meal: +45 food, +10 HP.' },
+  { id: 'blade', name: 'Ember Blade', cost: { shards: 3 }, blurb: 'Forge from ember shards. Every swing hits twice as hard.' },
 ];

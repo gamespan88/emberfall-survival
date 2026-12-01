@@ -1,7 +1,7 @@
 // Crafting and building: recipes turn gathered wood, stone and berries into
 // the structures that answer the night — fire, torch, walls and shelter.
 
-import { RECIPES, FIRE_FUEL_MAX, ROAST_HUNGER, ROAST_HEAL } from './config.js';
+import { RECIPES, FIRE_FUEL_MAX, ROAST_HUNGER, ROAST_HEAL, ROAST_MEAT_HUNGER, ROAST_MEAT_HEAL } from './config.js';
 
 export function canAfford(player, recipe) {
   return Object.entries(recipe.cost).every(([item, n]) => player.inv[item] >= n);
@@ -32,7 +32,25 @@ export function craft(G, recipeId, placeX, placeY) {
     G.audio?.craft();
     return true;
   }
-  // Placed structures: campfire, wall, lean-to.
+  if (recipeId === 'roastmeat') {
+    if (!litCampfireNear(G, 130)) { G.toast = 'Roasting needs a lit campfire near you'; return false; }
+    pay(p, recipe);
+    p.hunger = Math.min(100, p.hunger + ROAST_MEAT_HUNGER);
+    p.hp = Math.min(100, p.hp + ROAST_MEAT_HEAL);
+    G.floaters.push({ x: p.x, y: p.y - 58, text: `+${ROAST_MEAT_HUNGER} FOOD  +${ROAST_MEAT_HEAL} HP`, color: '#9fe870', t: 0 });
+    G.audio?.eat();
+    return true;
+  }
+  if (recipeId === 'blade') {
+    if (p.hasBlade) { G.toast = 'The Ember Blade is already yours'; return false; }
+    pay(p, recipe);
+    p.hasBlade = true;
+    G.floaters.push({ x: p.x, y: p.y - 58, text: 'EMBER BLADE FORGED', color: '#ffb35c', t: 0 });
+    G.particles.burst(p.x, p.y - 24, '#ffb35c', 14);
+    G.audio?.craft();
+    return true;
+  }
+  // Placed structures: campfire, wall, lean-to, spike trap, lantern post.
   pay(p, recipe);
   const s = { kind: recipeId, x: placeX, y: placeY, fuel: recipeId === 'campfire' ? FIRE_FUEL_MAX * 0.8 : 0, builtT: 0 };
   G.structures.push(s);
@@ -50,6 +68,7 @@ function pay(player, recipe) {
 export function updateStructures(G, dt) {
   for (const s of G.structures) {
     s.builtT += dt;
+    if (s.kind === 'trap') s.cd = Math.max(0, (s.cd || 0) - dt);
     if (s.kind === 'campfire' && s.fuel > 0) {
       const mult = G.weather.raining ? 2.1 : 1;
       s.fuel = Math.max(0, s.fuel - (100 / 95) * mult * dt);

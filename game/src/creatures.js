@@ -4,7 +4,38 @@
 // Gloom wraiths drift in after dark, through walls, afraid of strong light.
 // Ember moths are harmless sparks that make the dark feel alive.
 
-import { WORLD_W, WORLD_H, WOLF_BITE, ALPHA_BITE, ALPHA_HITS_TO_FELL, BOAR_CHARGE_DAMAGE, BOAR_GORE, BOAR_TERRITORY, WRAITH_TOUCH, WRAITH_LIGHT_FEAR } from './config.js';
+import { WORLD_W, WORLD_H, WOLF_BITE, ALPHA_BITE, ALPHA_HITS_TO_FELL, BOAR_CHARGE_DAMAGE, BOAR_GORE, BOAR_TERRITORY, WRAITH_TOUCH, WRAITH_LIGHT_FEAR, TRAP_DAMAGE } from './config.js';
+
+// What a felled creature leaves in the keeper's pack: meat for the fire,
+// ember shards from the creatures of the gloam.
+export function grantDrops(G, kind, x, y) {
+  const p = G.player;
+  if (kind === 'boar') { p.inv.meat += 2; G.floaters.push({ x, y: y - 84, text: '+2 MEAT', color: '#ffb38a', t: 0 }); }
+  else if (kind === 'alpha') { p.inv.meat += 2; p.inv.shards += 1; G.floaters.push({ x, y: y - 88, text: '+2 MEAT  +1 ◆ SHARD', color: '#ffb35c', t: 0 }); }
+  else if (kind === 'wraith') { p.inv.shards += 1; G.floaters.push({ x, y: y - 90, text: '+1 ◆ EMBER SHARD', color: '#ffb35c', t: 0 }); }
+  else if (kind === 'wolf' && G.rand.next() < 0.35) { p.inv.meat += 1; G.floaters.push({ x, y: y - 84, text: '+1 MEAT', color: '#ffb38a', t: 0 }); }
+}
+
+// Spike traps wound and slow whatever steps in them — wolves, boars,
+// anything with feet. Wraiths float above the stakes, untouched.
+export function checkTraps(G, c, isBoar) {
+  for (const s of G.structures) {
+    if (s.kind !== 'trap') continue;
+    if ((s.cd || 0) > 0) continue;
+    if (Math.hypot(s.x - c.x, s.y - c.y) < 27) {
+      s.cd = 1.4;
+      c.hp -= TRAP_DAMAGE; c.flashT = 0.2; c.slowT = 2.2;
+      if (c.fleeT !== undefined) c.fleeT = Math.max(c.fleeT, 0.5);
+      G.particles.burst(c.x, c.y - 14, '#ff9d5c', 7);
+      G.floaters.push({ x: c.x, y: c.y - 52, text: 'TRAPPED!', color: '#ff9d5c', t: 0 });
+      if (c.hp <= 0 && !c.felled) {
+        c.felled = true; G.kills += 1;
+        grantDrops(G, isBoar ? 'boar' : (c.alpha ? 'alpha' : 'wolf'), c.x, c.y);
+      }
+      return;
+    }
+  }
+}
 
 export function createMoths(rand, world) {
   const moths = [];
@@ -39,12 +70,17 @@ export function spawnWolf(G, alpha = false) {
 }
 
 export function lightRadiusAt(G, x, y) {
-  // The strongest firelight covering a point: campfires and the keeper's torch.
+  // The strongest firelight covering a point: campfires, lantern posts
+  // and the keeper's torch.
   let r = 0;
   for (const s of G.structures) {
-    if (s.kind !== 'campfire' || s.fuel <= 0) continue;
-    const d = Math.hypot(s.x - x, s.y - y);
-    r = Math.max(r, 168 - d);
+    if (s.kind === 'campfire' && s.fuel > 0) {
+      const d = Math.hypot(s.x - x, s.y - y);
+      r = Math.max(r, 168 - d);
+    } else if (s.kind === 'lantern') {
+      const d = Math.hypot(s.x - x, s.y - y);
+      r = Math.max(r, 138 - d);
+    }
   }
   if (G.player.hasTorch) {
     const d = Math.hypot(G.player.x - x, G.player.y - y);
@@ -61,9 +97,12 @@ export function updateWolves(G, dt) {
     w.flashT = Math.max(0, w.flashT - dt);
     w.biteT = Math.max(0, w.biteT - dt);
     w.howlT -= dt;
+    w.slowT = Math.max(0, (w.slowT || 0) - dt);
+    checkTraps(G, w, false);
+    if (w.felled) continue;
     const d = Math.hypot(p.x - w.x, p.y - w.y);
     const lit = lightRadiusAt(G, w.x, w.y) > 0;
-    let tx = p.x; let ty = p.y; let speed = w.alpha ? 138 : 118;
+    let tx = p.x; let ty = p.y; let speed = (w.alpha ? 138 : 118) * (w.slowT > 0 ? 0.5 : 1);
     if (w.fleeT > 0) {
       w.fleeT -= dt;
       tx = w.x + (w.x - p.x); ty = w.y + (w.y - p.y); speed = 190;
@@ -115,6 +154,9 @@ export function updateBoars(G, dt, active) {
     if (b.felled) continue;
     b.walkT += dt * 6;
     b.flashT = Math.max(0, b.flashT - dt);
+    b.slowT = Math.max(0, (b.slowT || 0) - dt);
+    checkTraps(G, b, true);
+    if (b.felled) continue;
     const d = Math.hypot(p.x - b.x, p.y - b.y);
     if (!active) {
       // Night: the boar beds down at its thicket and sleeps.
@@ -125,7 +167,8 @@ export function updateBoars(G, dt, active) {
     }
     if (b.state === 'charge') {
       b.chargeT -= dt;
-      b.x += b.vx * dt; b.y += b.vy * dt;
+      const sm = b.slowT > 0 ? 0.45 : 1;
+      b.x += b.vx * dt * sm; b.y += b.vy * dt * sm;
       if (d < 38 && b.chargeT > 0.25) {
         b.chargeT = 0;
         p.hp = Math.max(0, p.hp - BOAR_CHARGE_DAMAGE);

@@ -74,6 +74,23 @@ export function drawItemIcon(ctx, item, x, y, s) {
     ctx.beginPath(); ctx.arc(x - s * 0.38, y - s * 0.02, s * 0.1, 0, 6.29); ctx.fill();
     ctx.strokeStyle = '#4d7f3c'; ctx.lineWidth = s * 0.14;
     ctx.beginPath(); ctx.moveTo(x + s * 0.2, y - s * 0.42); ctx.quadraticCurveTo(x + s * 0.05, y - s * 0.2, x - s * 0.05, y - s * 0.05); ctx.stroke();
+  } else if (item === 'meat') {
+    ctx.fillStyle = '#b5502e';
+    ctx.beginPath(); ctx.ellipse(x - s * 0.08, y - s * 0.08, s * 0.44, s * 0.34, -0.5, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#d96f45';
+    ctx.beginPath(); ctx.ellipse(x - s * 0.16, y - s * 0.16, s * 0.24, s * 0.16, -0.5, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#f2e4c8'; ctx.lineWidth = s * 0.16; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x + s * 0.22, y + s * 0.16); ctx.lineTo(x + s * 0.5, y + s * 0.44); ctx.stroke();
+    ctx.fillStyle = '#f2e4c8';
+    ctx.beginPath(); ctx.arc(x + s * 0.52, y + s * 0.46, s * 0.13, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + s * 0.4, y + s * 0.56, s * 0.11, 0, 6.29); ctx.fill();
+  } else if (item === 'shards') {
+    ctx.fillStyle = '#ffb35c';
+    ctx.beginPath();
+    ctx.moveTo(x, y - s * 0.58); ctx.lineTo(x + s * 0.4, y); ctx.lineTo(x, y + s * 0.58); ctx.lineTo(x - s * 0.4, y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe9a8';
+    ctx.beginPath();
+    ctx.moveTo(x, y - s * 0.3); ctx.lineTo(x + s * 0.2, y); ctx.lineTo(x, y + s * 0.3); ctx.lineTo(x - s * 0.2, y); ctx.closePath(); ctx.fill();
   } else if (item === 'flame') {
     ctx.fillStyle = '#e86a17';
     ctx.beginPath();
@@ -176,7 +193,9 @@ export function drawHUD(G, ctx) {
     { item: 'wood', n: p.inv.wood, key: 'E gather' },
     { item: 'stone', n: p.inv.stone, key: '' },
     { item: 'berries', n: p.inv.berries, key: 'F eat' },
-    { item: 'flame', n: p.hasTorch ? '' : '—', key: p.hasTorch ? 'TORCH' : '' },
+    { item: 'meat', n: p.inv.meat, key: 'R eat' },
+    { item: 'shards', n: p.inv.shards, key: '◆ shards' },
+    { item: 'flame', n: p.hasTorch || p.hasBlade ? '' : '—', key: p.hasBlade ? 'EMBER BLADE' : (p.hasTorch ? 'TORCH' : '') },
   ];
   const sw = 74; const total = slots.length * sw + (slots.length - 1) * 8;
   let sx = VIEW_W / 2 - total / 2;
@@ -232,39 +251,39 @@ function wrapText(ctx, text, x, y, maxW, lh) {
 
 export function drawCraftPanel(G, ctx) {
   const w = 348; const x = VIEW_W - w - 16; let y = 96;
-  panel(ctx, x, y, w, 356);
+  panel(ctx, x, y, w, 478);
   ctx.fillStyle = EMBER; ctx.font = '800 17px system-ui';
   ctx.fillText('BUILD & CRAFT', x + 18, y + 32);
   ctx.fillStyle = 'rgba(245,230,196,0.7)'; ctx.font = '600 12px system-ui';
   ctx.fillText('Click a recipe, then click the ground to place it.', x + 18, y + 52);
-  y += 66;
+  y += 64;
   RECIPES.forEach((r, i) => {
     const afford = canAfford(G.player, r);
     const selected = G.placing === r.id;
     ctx.fillStyle = selected ? 'rgba(255,179,92,0.20)' : 'rgba(0,0,0,0.35)';
     ctx.strokeStyle = selected ? EMBER : 'rgba(245,230,196,0.25)';
     ctx.lineWidth = selected ? 2 : 1;
-    ctx.beginPath(); ctx.roundRect(x + 12, y, w - 24, 52, 9); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(x + 12, y, w - 24, 40, 9); ctx.fill(); ctx.stroke();
     ctx.fillStyle = afford ? PARCH : 'rgba(245,230,196,0.45)';
-    ctx.font = '800 15px system-ui';
-    ctx.fillText(`${i + 1}. ${r.name}`, x + 24, y + 21);
-    ctx.font = '600 11px system-ui';
+    ctx.font = '800 13.5px system-ui';
+    ctx.fillText(`${i + 1}. ${r.name}`, x + 24, y + 17);
+    ctx.font = '600 10.5px system-ui';
     ctx.fillStyle = 'rgba(245,230,196,0.75)';
-    const blurb = r.id === 'roast' && !litCampfireNear(G, 130) ? 'Needs a lit campfire near you to cook.' : r.blurb;
-    ctx.fillText(blurb.slice(0, 44), x + 24, y + 38);
+    const blurb = (r.id === 'roast' || r.id === 'roastmeat') && !litCampfireNear(G, 130) ? 'Needs a lit campfire near you to cook.' : r.blurb;
+    ctx.fillText(blurb.slice(0, 46), x + 24, y + 32);
     // Cost icons on the right.
     let cx = x + w - 24;
     ctx.textAlign = 'right';
     for (const [item, n] of Object.entries(r.cost).reverse()) {
       ctx.fillStyle = G.player.inv[item] >= n ? '#9fe870' : '#ff7a6b';
-      ctx.font = '800 13px system-ui';
-      ctx.fillText(String(n), cx, y + 22);
-      drawItemIcon(ctx, item, cx - 16, y + 15, 10);
-      cx -= 52;
+      ctx.font = '800 12px system-ui';
+      ctx.fillText(String(n), cx, y + 19);
+      drawItemIcon(ctx, item, cx - 15, y + 13, 9);
+      cx -= 48;
     }
     ctx.textAlign = 'left';
-    G.craftRows[i] = { x: x + 12, y, w: w - 24, h: 52, id: r.id };
-    y += 60;
+    G.craftRows[i] = { x: x + 12, y, w: w - 24, h: 40, id: r.id };
+    y += 45;
   });
 }
 
