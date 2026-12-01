@@ -1,0 +1,35 @@
+// Emberfall tuning: world size, day length, drain rates, recipe costs.
+// Every number the game balances on lives here so the other files stay logic-only.
+
+export const VIEW_W = 1280;
+export const VIEW_H = 720;
+export const WORLD_W = 2560;
+export const WORLD_H = 1760;
+
+export const DAY_SECONDS = 170;          // one full dawn-to-dawn cycle
+export const NIGHT_START = 0.60;         // cycle fraction where night begins
+export const NIGHT_END = 0.96;           // cycle fraction where night ends
+
+export const HUNGER_DRAIN = 100 / 260;   // hunger points per second
+export const STARVE_DRAIN = 2.2;         // health per second while hunger is empty
+export const BERRY_HUNGER = 18;          // hunger restored by a raw berry
+export const ROAST_HUNGER = 32;          // hunger restored by roast berries
+export const ROAST_HEAL = 6;             // health restored by roast berries
+
+export const FIRE_FUEL_MAX = 100;
+export const FIRE_FUEL_DRAIN = 100 / 95; // a full campfire burns about 95 seconds
+export const FIRE_FUEL_PER_WOOD = 34;    // one log thrown on the fire
+export const RAIN_FUEL_MULT = 2.1;       // rain eats the fire faster
+
+export const WOLF_BITE = 8;
+export const WOLF_HITS_TO_FELL = 3;
+export const SWING_RANGE = 74;
+export const GATHER_RANGE = 86;
+
+export const RECIPES = [
+  { id: 'campfire', name: 'Campfire', cost: { wood: 5 }, blurb: 'Light, warmth, cooking. Wolves will not cross its glow.' },
+  { id: 'torch', name: 'Torch', cost: { wood: 2, stone: 1 }, blurb: 'A carried flame. Its glow keeps the gloam wolves back.' },
+  { id: 'wall', name: 'Palisade Wall', cost: { wood: 3 }, blurb: 'A stout wall of stakes. Wolves cannot pass it.' },
+  { id: 'leanto', name: 'Lean-to Shelter', cost: { wood: 6, stone: 2 }, blurb: 'Rest beside it: hunger drains half as fast, rain stays off.' },
+  { id: 'roast', name: 'Roast Berries', cost: { berries: 2 }, blurb: 'Needs a lit campfire near. Restores much more than raw fruit.' },
+];

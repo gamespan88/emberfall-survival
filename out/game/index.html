@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall — keep the fire alive</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #141b10; height: 100%; }
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh;
+         background: radial-gradient(1200px 700px at 50% 38%, #243418 0%, #141b10 70%); }
+  #frame { padding: 10px; background: #1d150c; border: 2px solid #8a6a3b; border-radius: 16px;
+           box-shadow: 0 24px 70px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(255,179,92,0.25); }
+  canvas { display: block; width: min(97vw, 1280px); height: auto; border-radius: 8px; background: #5c8c46; }
+  #hint { color: #cbb98d; font: 600 13px system-ui, sans-serif; text-align: center; margin-top: 8px; }
+  /* Screenshot mode (?shot=...): the frame falls away so the render is the
+     game alone, pixel for pixel. */
+  body.shot { background: #000; }
+  body.shot #frame { padding: 0; border: none; border-radius: 0; box-shadow: none; background: none; }
+  body.shot canvas { width: 1280px; border-radius: 0; }
+  body.shot #hint { display: none; }
+</style>
+</head>
+<body>
+  <div id="frame">
+    <canvas id="game" width="1280" height="720"></canvas>
+    <div id="hint">WASD move · E gather &amp; swing · C build &amp; craft · F eat berries · T feed the fire — survive the night.</div>
+  </div>
+  <script>
+    if (new URLSearchParams(location.search).has('shot')) document.body.classList.add('shot');
+  </script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
